@@ -1,0 +1,31 @@
+# FastAPI和Web服务
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+python-multipart>=0.0.6
+
+# Pydantic配置管理
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+
+# Google ADK 依赖
+google-adk>=1.0.0
+
+# LiteLLM 依赖
+litellm>=1.0.0
+
+# 图片处理依赖
+Pillow>=10.0.0
+
+# 环境变量管理
+python-dotenv>=1.0.0
+
+# HTTP请求
+requests>=2.31.0
+httpx>=0.26.0
+
+# 异步支持
+aiofiles>=23.2.0
+
+# 其他工具
+python-jose[cryptography]>=3.3.0
+passlib[bcrypt]>=1.7.4
