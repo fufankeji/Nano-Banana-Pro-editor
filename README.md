@@ -9,6 +9,10 @@
 
 Nano Banana Pro Editor is a multifunctional image editor.
 
+
+https://github.com/user-attachments/assets/a49ba227-2c2e-4ce9-bf18-dedc6e03d35f
+
+
 It supports text-to-image, image-to-image, multi-image blending, and style transfer.
 
 Users can customize resolution, aspect ratio, and generate multiple images concurrently.
