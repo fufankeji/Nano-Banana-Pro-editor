@@ -27,7 +27,7 @@ Users can customize resolution, aspect ratio, and generate multiple images concu
 
 ## 🏗 System Architecture
 
-<div align=center><img src="https://muyu20241105.oss-cn-beijing.aliyuncs.com/images/202511271211132.png" width=80%></div>
+<img width="2816" height="1536" alt="202511271211132" src="https://github.com/user-attachments/assets/6bb4fe58-2002-423b-88ad-6105d9946b1a" />
 
 The core of this project’s architecture is the introduction of a middle layer to decouple business logic from specific model providers:
 
