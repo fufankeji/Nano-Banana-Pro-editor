@@ -8,6 +8,10 @@
 
 Nano Banana Pro 编辑器是一款多功能图像编辑器
 
+
+https://github.com/user-attachments/assets/c010deee-ab3f-4d44-8128-abdfa8c8a249
+
+
 支持文生图、图生图、多图混合、风格转换等功能
 
 用户可自定义分辨率、宽高比以及并发生成多张图片。
@@ -22,8 +26,8 @@ Nano Banana Pro 编辑器是一款多功能图像编辑器
 
 ## 🏗 系统架构
 
+<img width="2816" height="1536" alt="202511271211132" src="https://github.com/user-attachments/assets/bc0a2b59-5016-4208-851c-d803356b905d" />
 
-<div align=center><img src="https://muyu20241105.oss-cn-beijing.aliyuncs.com/images/202511271211132.png" width=80%></div>
 
 本项目的架构核心在于引入了中间层，解耦了业务逻辑与具体模型提供商：
 
