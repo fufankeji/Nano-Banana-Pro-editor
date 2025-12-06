@@ -29,19 +29,16 @@ https://github.com/user-attachments/assets/c010deee-ab3f-4d44-8128-abdfa8c8a249
 <img width="2816" height="1536" alt="202511271211132" src="https://github.com/user-attachments/assets/bc0a2b59-5016-4208-851c-d803356b905d" />
 
 
-本项目的架构核心在于引入了中间层，解耦了业务逻辑与具体模型提供商：
-
-1.  **OpenRouter（统一网关）**：作为模型聚合层，它聚合了 Google、OpenAI、Anthropic 等多家厂商的模型。我们只需一个 API Key 即可访问 Nano Banana Pro。
-2.  **LiteLLM（统一接口）**：作为 Python 库，它抹平了不同模型 API 格式的差异（如 OpenAI 格式 vs Google 格式）。
+本项目的架构核心是直接使用 Google Gemini API 进行图像生成和编辑。
 
 ## 🚀  快速开始
 ### 配置 API Key
 
-创建 `.env` 文件并添加 OpenRouter API Key：
+创建 `.env` 文件并添加 Gemini API Key（从 [Google AI Studio](https://aistudio.google.com/apikey) 获取）：
 
 ```bash
   # 创建 .env 文件
-  echo "OPENROUTER_API_KEY=your-api-key-here" > .env
+  echo "GEMINI_API_KEY=your-api-key-here" > .env
 ```
 ### 安装依赖
 ```bash

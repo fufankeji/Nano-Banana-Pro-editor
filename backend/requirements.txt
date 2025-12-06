@@ -7,11 +7,8 @@ python-multipart>=0.0.6
 pydantic>=2.5.0
 pydantic-settings>=2.1.0
 
-# Google ADK 依赖
-google-adk>=1.0.0
-
-# LiteLLM 依赖
-litellm>=1.0.0
+# Google Gemini API 依赖
+google-genai>=1.0.0
 
 # 图片处理依赖
 Pillow>=10.0.0

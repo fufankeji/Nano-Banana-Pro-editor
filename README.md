@@ -29,21 +29,18 @@ Users can customize resolution, aspect ratio, and generate multiple images concu
 
 <img width="2816" height="1536" alt="202511271211132" src="https://github.com/user-attachments/assets/6bb4fe58-2002-423b-88ad-6105d9946b1a" />
 
-The core of this project’s architecture is the introduction of a middle layer to decouple business logic from specific model providers:
-
-1. **OpenRouter (Unified Gateway)**: As the model aggregation layer, it aggregates models from multiple providers such as Google, OpenAI, and Anthropic. With a single API key, we can access Nano Banana Pro.
-2. **LiteLLM (Unified Interface)**: As a Python library, it unifies differences between various model API formats (such as OpenAI vs Google formats).
+The core of this project's architecture uses the Google Gemini API directly for image generation and editing.
 
 ## 🚀 Quick Start
 
 ### Configure API Key
 
-Create a `.env` file and add your OpenRouter API Key:
+Create a `.env` file and add your Gemini API Key (get it from [Google AI Studio](https://aistudio.google.com/apikey)):
 
 ```bash
   # Create .env file
-  echo "OPENROUTER_API_KEY=your-api-key-here" > .env
-````
+  echo "GEMINI_API_KEY=your-api-key-here" > .env
+```
 
 ### Install Dependencies
 

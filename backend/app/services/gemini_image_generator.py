@@ -16,7 +16,8 @@ from datetime import datetime
 from pathlib import Path
 from PIL import Image
 import io
-from litellm import completion
+from google import genai
+from google.genai import types
 from dotenv import load_dotenv
 
 # 加载环境变量
@@ -31,18 +32,18 @@ class GeminiImageGenerator:
         初始化图片生成器
 
         Args:
-            api_key: OpenRouter API Key，如果为 None 则从环境变量读取
+            api_key: Gemini API Key，如果为 None 则从环境变量读取
         """
-        self.api_key = api_key or os.getenv("OPENROUTER_API_KEY")
+        self.api_key = api_key or os.getenv("GEMINI_API_KEY")
 
-        if not self.api_key or self.api_key == "your-openrouter-api-key-here":
-            raise ValueError("请设置 OPENROUTER_API_KEY 环境变量")
+        if not self.api_key or self.api_key == "your-gemini-api-key-here":
+            raise ValueError("请设置 GEMINI_API_KEY 环境变量")
 
-        # 设置环境变量供 litellm 使用
-        os.environ["OPENROUTER_API_KEY"] = self.api_key
+        # 初始化 Gemini 客户端
+        self.client = genai.Client(api_key=self.api_key)
 
-        # 模型名称 - 使用 OpenRouter 格式
-        self.model_name = "openrouter/google/gemini-3-pro-image-preview"
+        # 模型名称 - 使用 Gemini API 格式
+        self.model_name = "gemini-2.0-flash-exp"
 
         # 创建输出目录
         self.output_dir = Path("generated_images")
@@ -87,47 +88,30 @@ class GeminiImageGenerator:
             # 构建完整的提示词，包含图片参数
             full_prompt = f"{prompt}\n\n[Image settings: aspect_ratio={aspect_ratio}, resolution={resolution}]"
 
-            # 调用 litellm 生成图片
-            # 关键：使用 extra_body 传递 modalities 参数
+            # 调用 Gemini API 生成图片
             print("正在生成图片，请稍候...")
 
             try:
-                # 根据 OpenRouter 文档，modalities 应该在顶层
-                # 并且 content 应该使用结构化格式
-                response = completion(
+                # 调用 Gemini API
+                response = self.client.models.generate_content(
                     model=self.model_name,
-                    messages=[
-                        {
-                            "role": "user",
-                            "content": [
-                                {
-                                    "type": "text",
-                                    "text": full_prompt
-                                }
-                            ]
-                        }
-                    ],
-                    # modalities 在顶层，不在 extra_body
-                    modalities=["text", "image"],
-                    temperature=0.7,
+                    contents=full_prompt,
+                    config=types.GenerateContentConfig(
+                        response_modalities=["Text", "Image"],
+                        temperature=0.7,
+                    )
                 )
 
                 # 调试：打印响应结构
                 print(f"\n调试信息：")
-                if hasattr(response, 'choices') and response.choices:
-                    choice = response.choices[0]
-                    if hasattr(choice, 'message'):
-                        message = choice.message
-                        print(f"Message content: {message.content[:100] if message.content else 'None'}")
-                        print(f"Message images: {message.images if hasattr(message, 'images') else 'No images attribute'}")
-
-                        # 检查 images 属性的详细信息
-                        if hasattr(message, 'images') and message.images:
-                            print(f"Images 类型: {type(message.images)}")
-                            print(f"Images 数量: {len(message.images) if isinstance(message.images, list) else 'Not a list'}")
-                            if isinstance(message.images, list) and len(message.images) > 0:
-                                print(f"第一个图片类型: {type(message.images[0])}")
-                                print(f"第一个图片内容（前100字符）: {str(message.images[0])[:100]}")
+                if response and response.candidates:
+                    candidate = response.candidates[0]
+                    if candidate.content and candidate.content.parts:
+                        for part in candidate.content.parts:
+                            if hasattr(part, 'text') and part.text:
+                                print(f"Text content: {part.text[:100] if len(part.text) > 100 else part.text}")
+                            if hasattr(part, 'inline_data') and part.inline_data:
+                                print(f"✅ 找到生成的图片 (mime_type: {part.inline_data.mime_type})")
 
             except Exception as e:
                 print(f"\n❌ API 调用失败: {type(e).__name__}: {e}")
@@ -169,10 +153,10 @@ class GeminiImageGenerator:
         output_filename: str = None
     ) -> str:
         """
-        从 litellm 响应中提取并保存图片
+        从 Gemini API 响应中提取并保存图片
 
         Args:
-            response: litellm 响应对象
+            response: Gemini API 响应对象
             prompt: 原始提示词（用于生成文件名）
             output_filename: 指定的文件名
 
@@ -180,86 +164,29 @@ class GeminiImageGenerator:
             保存的文件路径
         """
         try:
-            # litellm 返回的响应格式
-            if not response or not response.choices:
-                print("响应中没有找到 choices")
+            if not response or not response.candidates:
+                print("响应中没有找到 candidates")
                 return None
 
-            choice = response.choices[0]
-            message = choice.message
+            candidate = response.candidates[0]
+            if not candidate.content or not candidate.content.parts:
+                print("响应中没有找到 content.parts")
+                return None
 
-            # 检查消息内容 - 可能包含 base64 编码的图片
-            content = message.content if hasattr(message, 'content') else None
+            # 提取图片数据
+            image_bytes = None
 
-            # 尝试从不同位置提取图片数据
-            image_data = None
+            for part in candidate.content.parts:
+                if hasattr(part, 'inline_data') and part.inline_data:
+                    image_bytes = part.inline_data.data
+                    print(f"从 inline_data 提取图片 (mime_type: {part.inline_data.mime_type})")
+                    break
 
-            # 方法 1: 检查 message.images 属性（litellm 格式）
-            if hasattr(message, 'images') and message.images:
-                print(f"找到 message.images，类型: {type(message.images)}")
-                if isinstance(message.images, list) and len(message.images) > 0:
-                    # 获取第一张图片
-                    image_data = message.images[0]
-                    print(f"从 message.images 提取第一张图片，类型: {type(image_data)}")
-                else:
-                    image_data = message.images
-                    print(f"从 message.images 提取图片（非列表）")
-
-            # 方法 2: 检查 message.image 属性
-            elif hasattr(message, 'image') and message.image:
-                image_data = message.image
-                print("从 message.image 提取图片")
-
-            # 方法 3: 从 content 中提取 base64 图片
-            elif content and isinstance(content, str):
-                # 查找 data:image 格式的 base64 数据
-                if 'data:image' in content:
-                    # 提取 base64 数据
-                    import re
-                    match = re.search(r'data:image/[^;]+;base64,([^"\']+)', content)
-                    if match:
-                        image_data = match.group(1)
-                        print("从 content 提取 base64 图片数据")
-
-            # 方法 4: 检查 response 的其他属性
-            if not image_data and hasattr(response, 'data'):
-                image_data = response.data
-                print("从 response.data 提取图片")
-
-            if not image_data:
+            if not image_bytes:
                 print("未在响应中找到图片数据")
-                print(f"响应类型: {type(response)}")
-                print(f"Message 内容: {content[:200] if content else 'None'}")
                 return None
-
-            # 解码 base64 图片数据
-            # 处理不同格式的图片数据
-            if isinstance(image_data, dict):
-                # 如果是字典格式（OpenRouter 格式）
-                if 'image_url' in image_data:
-                    url = image_data['image_url'].get('url', '')
-                    print(f"从字典中提取 URL: {url[:50]}...")
-                    if url.startswith('data:image'):
-                        # 提取 base64 部分
-                        image_data = url.split(',', 1)[1]
-                        image_bytes = base64.b64decode(image_data)
-                    else:
-                        raise ValueError(f"不支持的 URL 格式: {url[:50]}")
-                else:
-                    raise ValueError("字典中没有 'image_url' 键")
-            elif isinstance(image_data, str):
-                # 移除可能的 data URL 前缀
-                if image_data.startswith('data:'):
-                    image_data = image_data.split(',', 1)[1]
-                # 解码 base64
-                image_bytes = base64.b64decode(image_data)
-            else:
-                # 假设已经是字节数据
-                image_bytes = image_data
 
             # 使用 PIL 打开图片
-            from PIL import Image
-            import io
             image = Image.open(io.BytesIO(image_bytes))
 
             # 生成文件名
@@ -387,11 +314,11 @@ def main():
     except ValueError as e:
         print(f"\n❌ 初始化失败: {e}")
         print("\n请按以下步骤设置 API Key:")
-        print("1. 获取 OpenRouter API Key: https://openrouter.ai/")
+        print("1. 获取 Gemini API Key: https://aistudio.google.com/apikey")
         print("2. 设置环境变量:")
-        print("   Windows: set OPENROUTER_API_KEY=your-key-here")
-        print("   Linux/Mac: export OPENROUTER_API_KEY=your-key-here")
-        print("   或在 .env 文件中添加: OPENROUTER_API_KEY=your-key-here")
+        print("   Windows: set GEMINI_API_KEY=your-key-here")
+        print("   Linux/Mac: export GEMINI_API_KEY=your-key-here")
+        print("   或在 .env 文件中添加: GEMINI_API_KEY=your-key-here")
 
     except Exception as e:
         print(f"\n❌ 发生错误: {e}")
