@@ -1,4 +1,4 @@
-# Google ADK + LiteLLM + OpenRouter 对话示例设置指南
+# Google Gemini API 设置指南
 
 ## 快速开始
 
@@ -11,29 +11,29 @@ pip install -r requirements.txt
 或者手动安装：
 
 ```bash
-pip install google-genai==1.19.0 litellm requests
+pip install google-genai requests python-dotenv pillow
 ```
 
 ### 2. 设置 API Key
 
-你需要从 OpenRouter 获取 API Key：
-1. 访问 https://openrouter.ai/
-2. 注册/登录账号
-3. 在 Keys 页面创建 API Key
+你需要从 Google AI Studio 获取 API Key：
+1. 访问 https://aistudio.google.com/apikey
+2. 登录 Google 账号
+3. 创建 API Key
 
 #### Windows (PowerShell):
 ```powershell
-$env:OPENROUTER_API_KEY="your-api-key-here"
+$env:GEMINI_API_KEY="your-api-key-here"
 ```
 
 #### Windows (CMD):
 ```cmd
-set OPENROUTER_API_KEY=your-api-key-here
+set GEMINI_API_KEY=your-api-key-here
 ```
 
 #### Linux/Mac:
 ```bash
-export OPENROUTER_API_KEY="your-api-key-here"
+export GEMINI_API_KEY="your-api-key-here"
 ```
 
 ### 3. 运行示例
@@ -47,26 +47,23 @@ python gemini_chat_example.py
 ### 核心配置
 
 ```python
-# OpenRouter API 配置
-base_url = "https://openrouter.ai/api/v1"
-model_name = "google/gemini-3-pro-image-preview"
+from google import genai
+from google.genai import types
 
-# LiteLLM 模型格式
-litellm_model = f"openrouter/{model_name}"
+# 初始化 Gemini 客户端
+client = genai.Client(api_key="your-api-key")
 
-# 初始化模型
-model = GenerativeModel(
-    model_name=litellm_model,
-    generation_config=types.GenerateContentConfig(
+# 模型名称
+model_name = "gemini-2.0-flash-exp"
+
+# 生成图片
+response = client.models.generate_content(
+    model=model_name,
+    contents="Generate an image of...",
+    config=types.GenerateContentConfig(
+        response_modalities=["Text", "Image"],
         temperature=0.7,
-        top_p=0.9,
-        max_output_tokens=2048,
-    ),
-    client_config={
-        "api_key": api_key,
-        "base_url": base_url,
-        "provider": "openrouter"
-    }
+    )
 )
 ```
 
@@ -87,13 +84,13 @@ model = GenerativeModel(
 ```
 ❌ 发生错误: Authentication failed
 ```
-**解决方案**: 检查 OPENROUTER_API_KEY 环境变量是否正确设置
+**解决方案**: 检查 GEMINI_API_KEY 环境变量是否正确设置
 
 ### 问题 2: 模型不可用
 ```
 ❌ 发生错误: Model not found
 ```
-**解决方案**: 确认模型名称正确，访问 OpenRouter 查看可用模型列表
+**解决方案**: 确认模型名称正确，访问 Google AI Studio 查看可用模型列表
 
 ### 问题 3: 网络连接问题
 ```
@@ -103,10 +100,9 @@ model = GenerativeModel(
 
 ## 参考链接
 
-- OpenRouter 模型页面: https://openrouter.ai/google/gemini-3-pro-image-preview
-- Google ADK 文档: https://google.github.io/adk-docs/
-- LiteLLM 文档: https://docs.litellm.ai/
-- OpenRouter 文档: https://openrouter.ai/docs
+- Google AI Studio: https://aistudio.google.com/
+- Gemini API 文档: https://ai.google.dev/gemini-api/docs
+- Gemini 图像生成: https://ai.google.dev/gemini-api/docs/image-generation
 
 ## 扩展功能
 

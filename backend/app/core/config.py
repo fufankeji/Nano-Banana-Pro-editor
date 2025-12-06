@@ -30,9 +30,9 @@ class Settings(BaseSettings):
         "*",  # 允许所有来源（开发环境）
     ]
 
-    # OpenRouter API配置
-    OPENROUTER_API_KEY: str = os.getenv("OPENROUTER_API_KEY", "")
-    GEMINI_MODEL: str = "openrouter/google/gemini-3-pro-image-preview"
+    # Gemini API配置
+    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+    GEMINI_MODEL: str = "gemini-2.0-flash-exp"
 
     # 文件存储配置
     BASE_DIR: Path = Path(__file__).resolve().parent.parent.parent

@@ -16,8 +16,8 @@ from datetime import datetime
 from pathlib import Path
 from PIL import Image
 import io
-import litellm
-from litellm import completion
+from google import genai
+from google.genai import types
 from dotenv import load_dotenv
 
 # 加载环境变量
@@ -32,18 +32,18 @@ class GeminiImageEditor:
         初始化图片编辑器
 
         Args:
-            api_key: OpenRouter API Key，如果为 None 则从环境变量读取
+            api_key: Gemini API Key，如果为 None 则从环境变量读取
         """
-        self.api_key = api_key or os.getenv("OPENROUTER_API_KEY")
+        self.api_key = api_key or os.getenv("GEMINI_API_KEY")
 
-        if not self.api_key or self.api_key == "your-openrouter-api-key-here":
-            raise ValueError("请设置 OPENROUTER_API_KEY 环境变量")
+        if not self.api_key or self.api_key == "your-gemini-api-key-here":
+            raise ValueError("请设置 GEMINI_API_KEY 环境变量")
 
-        # 设置环境变量供 litellm 使用
-        os.environ["OPENROUTER_API_KEY"] = self.api_key
+        # 初始化 Gemini 客户端
+        self.client = genai.Client(api_key=self.api_key)
 
-        # 模型名称 - 使用 OpenRouter 格式
-        self.model_name = "openrouter/google/gemini-3-pro-image-preview"
+        # 模型名称 - 使用 Gemini API 格式
+        self.model_name = "gemini-2.0-flash-exp"
 
         # 创建输出目录
         self.output_dir = Path("edited_images")
@@ -139,46 +139,41 @@ class GeminiImageEditor:
             print("\n⏳ 正在编辑图片，请稍候...")
             print(f"🔑 API Key 状态: {'已设置' if self.api_key else '未设置'}")
 
-            # 确保 litellm 全局配置正确
-            os.environ["OPENROUTER_API_KEY"] = self.api_key
-            litellm.openrouter_key = self.api_key
-            litellm.api_key = self.api_key
-
             try:
-                # 调用 API 进行图片编辑
-                response = completion(
+                # 读取图片文件
+                with open(input_image_path, "rb") as f:
+                    image_bytes = f.read()
+
+                # 检测图片 MIME 类型
+                image_path_lower = input_image_path.lower()
+                if image_path_lower.endswith('.png'):
+                    mime_type = 'image/png'
+                elif image_path_lower.endswith('.webp'):
+                    mime_type = 'image/webp'
+                else:
+                    mime_type = 'image/jpeg'
+
+                # 调用 Gemini API 进行图片编辑
+                response = self.client.models.generate_content(
                     model=self.model_name,
-                    messages=[
-                        {
-                            "role": "user",
-                            "content": [
-                                {
-                                    "type": "image_url",
-                                    "image_url": {
-                                        "url": image_base64
-                                    }
-                                },
-                                {
-                                    "type": "text",
-                                    "text": full_prompt
-                                }
-                            ]
-                        }
+                    contents=[
+                        types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
+                        full_prompt
                     ],
-                    modalities=["text", "image"],  # 关键：指定输出模式为图片
-                    temperature=0.7,
+                    config=types.GenerateContentConfig(
+                        response_modalities=["Text", "Image"],
+                        temperature=0.7,
+                    )
                 )
 
                 # 调试信息
                 print(f"\n调试信息：")
-                if hasattr(response, 'choices') and response.choices:
-                    choice = response.choices[0]
-                    if hasattr(choice, 'message'):
-                        message = choice.message
-                        print(f"Message content: {message.content[:100] if message.content else 'None'}")
-
-                        if hasattr(message, 'images') and message.images:
-                            print(f"✅ 找到 {len(message.images)} 张编辑后的图片")
+                if response and response.candidates:
+                    candidate = response.candidates[0]
+                    if candidate.content and candidate.content.parts:
+                        for part in candidate.content.parts:
+                            if hasattr(part, 'inline_data') and part.inline_data:
+                                print(f"✅ 找到编辑后的图片")
 
             except Exception as api_error:
                 print(f"\n❌ API 调用失败: {type(api_error).__name__}: {api_error}")
@@ -241,10 +236,7 @@ class GeminiImageEditor:
             print(f"✏️  混合指令: {blend_instruction}")
             print(f"{'='*60}\n")
 
-            # 确保环境变量已设置（在 run_in_executor 中可能丢失）
-            os.environ["OPENROUTER_API_KEY"] = self.api_key
-
-            # 编码所有图片
+            # 构建内容列表
             content_parts = []
 
             for i, img_path in enumerate(image_paths, 1):
@@ -252,40 +244,36 @@ class GeminiImageEditor:
                 if not os.path.exists(img_path):
                     raise ValueError(f"图片不存在: {img_path}")
 
-                image_base64 = self._encode_image_to_base64(img_path)
-                content_parts.append({
-                    "type": "image_url",
-                    "image_url": {
-                        "url": image_base64
-                    }
-                })
+                # 读取图片文件
+                with open(img_path, "rb") as f:
+                    image_bytes = f.read()
+
+                # 检测图片 MIME 类型
+                img_path_lower = img_path.lower()
+                if img_path_lower.endswith('.png'):
+                    mime_type = 'image/png'
+                elif img_path_lower.endswith('.webp'):
+                    mime_type = 'image/webp'
+                else:
+                    mime_type = 'image/jpeg'
+
+                content_parts.append(types.Part.from_bytes(data=image_bytes, mime_type=mime_type))
 
             # 添加文本指令
             full_prompt = f"{blend_instruction}\n\n[Output settings: resolution={resolution}]"
-            content_parts.append({
-                "type": "text",
-                "text": full_prompt
-            })
+            content_parts.append(full_prompt)
 
             print("\n⏳ 正在混合图片，请稍候...")
             print(f"🔑 API Key 状态: {'已设置' if self.api_key else '未设置'}")
 
-            # 确保 litellm 全局配置正确
-            os.environ["OPENROUTER_API_KEY"] = self.api_key
-            litellm.openrouter_key = self.api_key
-            litellm.api_key = self.api_key
-
-            # 调用 API
-            response = completion(
+            # 调用 Gemini API
+            response = self.client.models.generate_content(
                 model=self.model_name,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": content_parts
-                    }
-                ],
-                modalities=["text", "image"],
-                temperature=0.7,
+                contents=content_parts,
+                config=types.GenerateContentConfig(
+                    response_modalities=["Text", "Image"],
+                    temperature=0.7,
+                )
             )
 
             # 保存结果
@@ -315,7 +303,7 @@ class GeminiImageEditor:
         从 API 响应中提取并保存图片
 
         Args:
-            response: litellm 响应对象
+            response: Gemini API 响应对象
             prompt: 原始提示词（用于生成文件名）
             output_filename: 指定的文件名
 
@@ -323,43 +311,26 @@ class GeminiImageEditor:
             保存的文件路径
         """
         try:
-            if not response or not response.choices:
-                print("响应中没有找到 choices")
+            if not response or not response.candidates:
+                print("响应中没有找到 candidates")
                 return None
 
-            choice = response.choices[0]
-            message = choice.message
+            candidate = response.candidates[0]
+            if not candidate.content or not candidate.content.parts:
+                print("响应中没有找到 content.parts")
+                return None
 
             # 提取图片数据
-            image_data = None
+            image_bytes = None
 
-            if hasattr(message, 'images') and message.images:
-                if isinstance(message.images, list) and len(message.images) > 0:
-                    image_data = message.images[0]
-                else:
-                    image_data = message.images
+            for part in candidate.content.parts:
+                if hasattr(part, 'inline_data') and part.inline_data:
+                    image_bytes = part.inline_data.data
+                    break
 
-            if not image_data:
+            if not image_bytes:
                 print("未在响应中找到图片数据")
                 return None
-
-            # 解码图片数据
-            if isinstance(image_data, dict):
-                if 'image_url' in image_data:
-                    url = image_data['image_url'].get('url', '')
-                    if url.startswith('data:image'):
-                        image_data = url.split(',', 1)[1]
-                        image_bytes = base64.b64decode(image_data)
-                    else:
-                        raise ValueError(f"不支持的 URL 格式: {url[:50]}")
-                else:
-                    raise ValueError("字典中没有 'image_url' 键")
-            elif isinstance(image_data, str):
-                if image_data.startswith('data:'):
-                    image_data = image_data.split(',', 1)[1]
-                image_bytes = base64.b64decode(image_data)
-            else:
-                image_bytes = image_data
 
             # 使用 PIL 打开图片
             image = Image.open(io.BytesIO(image_bytes))
@@ -504,7 +475,7 @@ def main():
 
     except ValueError as e:
         print(f"\n❌ 初始化失败: {e}")
-        print("\n💡 请确保已设置 OPENROUTER_API_KEY 环境变量")
+        print("\n💡 请确保已设置 GEMINI_API_KEY 环境变量")
     except Exception as e:
         print(f"\n❌ 运行出错: {e}")
         import traceback
